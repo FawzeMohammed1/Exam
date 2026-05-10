@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>نظام الامتحانات الذكي</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Tajawal:wght@400;500;700;800&display=swap');
+
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --card2: #1c2230;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --yellow: #d29922;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Cairo', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    direction: rtl;
+  }
+
+  /* Header */
+  .header {
+    background: linear-gradient(135deg, #1a2332 0%, #0d1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .header-icon { font-size: 32px; }
+  .header h1 { font-family: 'Tajawal', sans-serif; font-size: 22px; font-weight: 800; color: var(--accent); }
+  .header p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+  .container { max-width: 800px; margin: 0 auto; padding: 24px 16px; }
+
+  /* Upload Zone */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--card);
+    position: relative;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: #1a2332; }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .upload-icon { font-size: 52px; margin-bottom: 16px; }
+  .upload-zone h2 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .upload-zone p { color: var(--muted); font-size: 14px; }
+  .badges { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+  .badge { background: #21262d; border: 1px solid var(--border); border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--muted); }
+
+  /* Format hint */
+  .hint-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-top: 16px;
+  }
+  .hint-box h3 { font-size: 14px; color: var(--accent); margin-bottom: 10px; }
+  .hint-box pre { font-size: 12px; color: var(--muted); line-height: 1.8; font-family: monospace; white-space: pre-wrap; }
+
+  /* Loading */
+  .loading {
+    text-align: center;
+    padding: 48px;
+    display: none;
+  }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Stats bar */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; text-align: center; }
+  .stat-num { font-size: 24px; font-weight: 900; font-family: 'Tajawal', sans-serif; }
+  .stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.answered .stat-num { color: var(--accent); }
+  .stat.correct .stat-num { color: var(--green); }
+  .stat.wrong .stat-num { color: var(--red); }
+
+  /* Progress */
+  .progress-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 20px; }
+  .progress-info { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+  .progress-bar { height: 6px; background: #21262d; border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #79c0ff); border-radius: 3px; transition: width 0.4s ease; }
+
+  /* Question Card */
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 16px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .q-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .q-num { background: var(--accent); color: #0d1117; font-weight: 900; font-size: 13px; padding: 4px 12px; border-radius: 20px; }
+  .q-status { font-size: 12px; color: var(--muted); }
+  .q-text { font-size: 16px; font-weight: 600; line-height: 1.7; margin-bottom: 18px; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card2);
+  }
+  .option:hover:not(.disabled) { border-color: var(--accent); background: #1a2332; }
+  .option-letter {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: #21262d;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+  .option.selected { border-color: var(--accent); background: #1a2332; }
+  .option.selected .option-letter { background: var(--accent); color: #0d1117; }
+  .option.correct { border-color: var(--green) !important; background: #0d2318 !important; }
+  .option.correct .option-letter { background: var(--green) !important; color: #0d1117 !important; }
+  .option.wrong { border-color: var(--red) !important; background: #2d0f0f !important; }
+  .option.wrong .option-letter { background: var(--red) !important; color: #fff !important; }
+  .option.disabled { cursor: default; }
+
+  /* Navigation */
+  .nav { display: flex; gap: 10px; justify-content: space-between; margin-top: 16px; flex-wrap: wrap; }
+  .btn {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Cairo', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #0d1117; }
+  .btn-primary:hover { background: #79c0ff; }
+  .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-danger:hover { background: #ff6b6b; }
+  .btn-success { background: var(--green); color: #0d1117; }
+  .btn-success:hover { background: #56d364; }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* Question Nav Dots */
+  .q-nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .q-dot {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    border: 1.5px solid var(--border);
+    background: var(--card2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: var(--muted);
+  }
+  .q-dot:hover { border-color: var(--accent); color: var(--accent); }
+  .q-dot.answered { background: #1a2332; border-color: var(--accent); color: var(--accent); }
+  .q-dot.active { background: var(--accent); border-color: var(--accent); color: #0d1117; }
+  .q-dot.correct-dot { background: #0d2318; border-color: var(--green); color: var(--green); }
+  .q-dot.wrong-dot { background: #2d0f0f; border-color: var(--red); color: var(--red); }
+
+  /* Result Screen */
+  .result-screen { text-align: center; }
+  .result-circle {
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    border: 6px solid var(--accent);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin: 0 auto 24px;
+    background: var(--card);
+    position: relative;
+  }
+  .result-score { font-size: 36px; font-weight: 900; font-family: 'Tajawal', sans-serif; color: var(--accent); }
+  .result-total { font-size: 14px; color: var(--muted); }
+  .result-grade { font-size: 28px; font-weight: 900; margin-bottom: 8px; }
+  .result-msg { color: var(--muted); font-size: 15px; margin-bottom: 28px; }
+
+  .result-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 28px; }
+  .result-stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .result-stat .num { font-size: 28px; font-weight: 900; font-family: 'Tajawal', sans-serif; }
+  .result-stat .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Review */
+  .review-item {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 12px;
+    border-right: 4px solid transparent;
+    animation: fadeIn 0.3s ease;
+  }
+  .review-item.correct-item { border-right-color: var(--green); }
+  .review-item.wrong-item { border-right-color: var(--red); }
+  .review-item.skipped-item { border-right-color: var(--yellow); }
+  .review-q { font-size: 14px; font-weight: 600; margin-bottom: 10px; line-height: 1.6; }
+  .review-answers { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+  .review-your { color: var(--red); }
+  .review-your.ok { color: var(--green); }
+  .review-correct-ans { color: var(--green); font-weight: 700; }
+  .review-skip { color: var(--yellow); }
+  .review-tag { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; margin-bottom: 8px; }
+  .tag-correct { background: #0d2318; color: var(--green); }
+  .tag-wrong { background: #2d0f0f; color: var(--red); }
+  .tag-skip { background: #2d2000; color: var(--yellow); }
+
+  /* Error */
+  .error-box { background: #2d0f0f; border: 1px solid var(--red); border-radius: var(--radius); padding: 16px; color: var(--red); font-size: 14px; margin-top: 12px; }
+
+  /* Hidden */
+  .hidden { display: none !important; }
+
+  @media (max-width: 480px) {
+    .stats-bar, .result-grid { grid-template-columns: repeat(3, 1fr); }
+    .stat-num, .result-stat .num { font-size: 20px; }
+    .q-text { font-size: 15px; }
+    .header h1 { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">📚</div>
+  <div>
+    <h1>نظام الامتحانات الذكي</h1>
+    <p>ارفع ملفك وابدأ الامتحان فوراً</p>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Upload Screen -->
+  <div id="uploadScreen">
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".txt,.pdf,.docx">
+      <div class="upload-icon">📂</div>
+      <h2>اسحب الملف هنا أو اضغط للاختيار</h2>
+      <p>يدعم ملفات TXT و Word (.docx) و PDF</p>
+      <div class="badges">
+        <span class="badge">📄 PDF</span>
+        <span class="badge">📝 TXT</span>
+        <span class="badge">📘 DOCX</span>
+      </div>
+    </div>
+
+    <div class="hint-box" style="margin-top:16px">
+      <h3>📋 شكل الملف المطلوب</h3>
+      <pre>١. ما هو عاصمة مصر؟
+أ) الإسكندرية
+ب) القاهرة
+ج) أسوان
+د) الغردقة
+الإجابة: ب
+
+٢. كم عدد أيام السنة؟
+أ) 360
+ب) 365
+ج) 370
+د) 380
+الإجابة: ب</pre>
+    </div>
+
+    <div id="errorBox" class="error-box hidden"></div>
+  </div>
+
+  <!-- Loading Screen -->
+  <div class="loading" id="loadingScreen">
+    <div class="spinner"></div>
+    <p>جاري قراءة الأسئلة...</p>
+  </div>
+
+  <!-- Exam Screen -->
+  <div id="examScreen" class="hidden">
+    <div class="stats-bar">
+      <div class="stat answered"><div class="stat-num" id="answeredCount">0</div><div class="stat-label">تمت الإجابة</div></div>
+      <div class="stat"><div class="stat-num" id="remainCount">0</div><div class="stat-label">متبقي</div></div>
+      <div class="stat"><div class="stat-num" id="totalCount">0</div><div class="stat-label">إجمالي</div></div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span id="progressText">السؤال 1 من 0</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+
+    <div class="q-nav" id="qNav"></div>
+
+    <div id="questionCard" class="question-card">
+      <div class="q-header">
+        <span class="q-num" id="qNum">السؤال 1</span>
+        <span class="q-status" id="qStatus">لم تجب بعد</span>
+      </div>
+      <div class="q-text" id="qText"></div>
+      <div class="options" id="optionsContainer"></div>
+    </div>
+
+    <div class="nav">
+      <button class="btn btn-secondary" id="prevBtn" onclick="navigate(-1)">→ السابق</button>
+      <button class="btn btn-danger" id="submitBtn" onclick="confirmSubmit()">تسليم الامتحان 🎯</button>
+      <button class="btn btn-secondary" id="nextBtn" onclick="navigate(1)">التالي ←</button>
+    </div>
+  </div>
+
+  <!-- Result Screen -->
+  <div id="resultScreen" class="hidden">
+    <div class="result-screen">
+      <div class="result-circle">
+        <div class="result-score" id="resScore">0</div>
+        <div class="result-total" id="resTotal">من 0</div>
+      </div>
+      <div class="result-grade" id="resGrade"></div>
+      <div class="result-msg" id="resMsg"></div>
+
+      <div class="result-grid">
+        <div class="result-stat"><div class="num" id="resCorrect" style="color:var(--green)">0</div><div class="lbl">✅ صح</div></div>
+        <div class="result-stat"><div class="num" id="resWrong" style="color:var(--red)">0</div><div class="lbl">❌ غلط</div></div>
+        <div class="result-stat"><div class="num" id="resSkipped" style="color:var(--yellow)">0</div><div class="lbl">⬜ لم تجب</div></div>
+      </div>
+
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:28px">
+        <button class="btn btn-primary" onclick="showReview()">مراجعة الإجابات 📖</button>
+        <button class="btn btn-secondary" onclick="resetExam()">📂 ملف جديد</button>
+      </div>
+    </div>
+
+    <!-- Review -->
+    <div id="reviewSection" class="hidden">
+      <h3 style="margin-bottom:16px;font-size:16px;color:var(--accent)">📖 مراجعة شاملة للإجابات</h3>
+      <div id="reviewList"></div>
+      <div style="margin-top:16px;text-align:center">
+        <button class="btn btn-secondary" onclick="resetExam()">📂 ملف جديد</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let questions = [];
+let answers = {};
+let currentQ = 0;
+let submitted = false;
+
+// ─── File Handling ───────────────────────────────────────
+const fileInput = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => { e.preventDefault(); uploadZone.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+fileInput.addEventListener('change', e => handleFile(e.target.files[0]));
+
+async function handleFile(file) {
+  if (!file) return;
+  showLoading(true);
+  hideError();
+  try {
+    let text = '';
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'txt') {
+      text = await file.text();
+    } else if (ext === 'pdf') {
+      text = await extractPDF(file);
+    } else if (ext === 'docx') {
+      text = await extractDOCX(file);
+    } else {
+      throw new Error('نوع الملف غير مدعوم. استخدم PDF أو TXT أو DOCX');
+    }
+    questions = parseQuestions(text);
+    if (questions.length === 0) throw new Error('لم يتم العثور على أسئلة في الملف. تأكد من الشكل الصحيح.');
+    startExam();
+  } catch (err) {
+    showError(err.message);
+    showLoading(false);
+  }
+}
+
+async function extractPDF(file) {
+  const ab = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+  let text = '';
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const lines = [];
+    let lastY = null;
+    for (const item of content.items) {
+      if (lastY !== null && Math.abs(item.transform[5] - lastY) > 5) lines.push('\n');
+      lines.push(item.str);
+      lastY = item.transform[5];
+    }
+    text += lines.join('') + '\n';
+  }
+  return text;
+}
+
+async function extractDOCX(file) {
+  const ab = await file.arrayBuffer();
+  const result = await mammoth.extractRawText({ arrayBuffer: ab });
+  return result.value;
+}
+
+// ─── Parser ───────────────────────────────────────────────
+function parseQuestions(text) {
+  const qs = [];
+  // Normalize
+  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  // Split by question pattern
+  const blocks = text.split(/\n(?=[\d١٢٣٤٥٦٧٨٩٠]+[.\-\)]\s)/);
+
+  for (const block of blocks) {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+    if (lines.length < 3) continue;
+
+    // Question line
+    const qLine = lines[0].replace(/^[\d١٢٣٤٥٦٧٨٩٠]+[.\-\)]\s*/, '').trim();
+    if (!qLine) continue;
+
+    const options = [];
+    let answerKey = null;
+
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i];
+      // Answer line
+      if (/^(الإجابة|الاجابة|الجواب)\s*[:：]\s*/i.test(line)) {
+        answerKey = line.replace(/^(الإجابة|الاجابة|الجواب)\s*[:：]\s*/i, '').trim();
+        continue;
+      }
+      // Option line
+      const optMatch = line.match(/^([أاببتثجحخدذرزسشصضطظعغفقكلمنهوي]|[A-Da-d])[)\.\s]\s*(.+)/);
+      if (optMatch) {
+        options.push({ letter: optMatch[1], text: optMatch[2].trim() });
+      }
+    }
+
+    if (options.length >= 2) {
+      // Find correct index
+      let correctIdx = -1;
+      if (answerKey) {
+        correctIdx = options.findIndex(o =>
+          o.letter === answerKey ||
+          o.letter.toLowerCase() === answerKey.toLowerCase()
+        );
+      }
+      qs.push({ question: qLine, options, correctIdx, answerKey });
+    }
+  }
+  return qs;
+}
+
+// ─── Exam Logic ───────────────────────────────────────────
+function startExam() {
+  answers = {};
+  currentQ = 0;
+  submitted = false;
+  showLoading(false);
+  document.getElementById('uploadScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('examScreen').classList.remove('hidden');
+  updateStats();
+  buildQNav();
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[currentQ];
+  document.getElementById('qNum').textContent = `السؤال ${toArabic(currentQ + 1)}`;
+  document.getElementById('qText').textContent = q.question;
+  document.getElementById('qStatus').textContent = answers[currentQ] !== undefined ? '✅ تمت الإجابة' : '⬜ لم تجب بعد';
+  document.getElementById('qStatus').style.color = answers[currentQ] !== undefined ? 'var(--green)' : 'var(--muted)';
+
+  const cont = document.getElementById('optionsContainer');
+  cont.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const div = document.createElement('div');
+    div.className = 'option' + (submitted ? ' disabled' : '');
+    if (answers[currentQ] === i) div.classList.add('selected');
+    if (submitted) {
+      if (i === q.correctIdx) div.classList.add('correct');
+      else if (answers[currentQ] === i && i !== q.correctIdx) div.classList.add('wrong');
+    }
+    div.onclick = () => { if (!submitted) selectAnswer(i); };
+    div.innerHTML = `<div class="option-letter">${opt.letter}</div><div>${opt.text}</div>`;
+    cont.appendChild(div);
+  });
+
+  document.getElementById('prevBtn').disabled = currentQ === 0;
+  document.getElementById('nextBtn').disabled = currentQ === questions.length - 1;
+  updateProgress();
+  highlightDot();
+}
+
+function selectAnswer(idx) {
+  answers[currentQ] = idx;
+  renderQuestion();
+  updateStats();
+  updateQNav();
+  if (currentQ < questions.length - 1) {
+    setTimeout(() => navigate(1), 300);
+  }
+}
+
+function navigate(dir) {
+  currentQ = Math.max(0, Math.min(questions.length - 1, currentQ + dir));
+  renderQuestion();
+}
+
+function updateStats() {
+  const ans = Object.keys(answers).length;
+  document.getElementById('answeredCount').textContent = ans;
+  document.getElementById('remainCount').textContent = questions.length - ans;
+  document.getElementById('totalCount').textContent = questions.length;
+}
+
+function updateProgress() {
+  const pct = Math.round(((currentQ + 1) / questions.length) * 100);
+  document.getElementById('progressText').textContent = `السؤال ${toArabic(currentQ + 1)} من ${toArabic(questions.length)}`;
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+
+function buildQNav() {
+  const nav = document.getElementById('qNav');
+  nav.innerHTML = '';
+  questions.forEach((_, i) => {
+    const dot = document.createElement('div');
+    dot.className = 'q-dot';
+    dot.id = `dot-${i}`;
+    dot.textContent = i + 1;
+    dot.onclick = () => { currentQ = i; renderQuestion(); };
+    nav.appendChild(dot);
+  });
+}
+
+function updateQNav() {
+  questions.forEach((q, i) => {
+    const dot = document.getElementById(`dot-${i}`);
+    if (!dot) return;
+    dot.className = 'q-dot';
+    if (submitted) {
+      if (answers[i] === q.correctIdx) dot.classList.add('correct-dot');
+      else if (answers[i] !== undefined) dot.classList.add('wrong-dot');
+    } else if (answers[i] !== undefined) {
+      dot.classList.add('answered');
+    }
+  });
+  highlightDot();
+}
+
+function highlightDot() {
+  document.querySelectorAll('.q-dot').forEach(d => d.classList.remove('active'));
+  const cur = document.getElementById(`dot-${currentQ}`);
+  if (cur) cur.classList.add('active');
+}
+
+function confirmSubmit() {
+  const unanswered = questions.length - Object.keys(answers).length;
+  if (unanswered > 0) {
+    if (!confirm(`لديك ${unanswered} سؤال لم تجب عليه. هل تريد التسليم؟`)) return;
+  }
+  submitExam();
+}
+
+function submitExam() {
+  submitted = true;
+  let correct = 0, wrong = 0, skipped = 0;
+  questions.forEach((q, i) => {
+    if (answers[i] === undefined) skipped++;
+    else if (answers[i] === q.correctIdx) correct++;
+    else wrong++;
+  });
+
+  document.getElementById('examScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('hidden');
+  document.getElementById('reviewSection').classList.add('hidden');
+
+  const pct = Math.round((correct / questions.length) * 100);
+  document.getElementById('resScore').textContent = correct;
+  document.getElementById('resTotal').textContent = `من ${questions.length}`;
+  document.getElementById('resCorrect').textContent = correct;
+  document.getElementById('resWrong').textContent = wrong;
+  document.getElementById('resSkipped').textContent = skipped;
+
+  let grade, msg, color;
+  if (pct >= 90) { grade = 'ممتاز 🏆'; msg = 'أداء رائع جداً! استمر هكذا'; color = 'var(--green)'; }
+  else if (pct >= 75) { grade = 'جيد جداً ⭐'; msg = 'أداء جيد! يمكنك تحسينه أكثر'; color = 'var(--accent)'; }
+  else if (pct >= 60) { grade = 'جيد 👍'; msg = 'اجتزت الامتحان، راجع الأخطاء'; color = 'var(--yellow)'; }
+  else { grade = 'يحتاج مراجعة 📖'; msg = 'راجع المادة وأعد المحاولة'; color = 'var(--red)'; }
+
+  document.getElementById('resGrade').textContent = grade;
+  document.getElementById('resGrade').style.color = color;
+  document.getElementById('resMsg').textContent = msg;
+  document.querySelector('.result-circle').style.borderColor = color;
+  document.getElementById('resScore').style.color = color;
+}
+
+function showReview() {
+  document.getElementById('reviewSection').classList.remove('hidden');
+  const list = document.getElementById('reviewList');
+  list.innerHTML = '';
+
+  questions.forEach((q, i) => {
+    const userAns = answers[i];
+    const isCorrect = userAns === q.correctIdx;
+    const isSkipped = userAns === undefined;
+
+    const div = document.createElement('div');
+    div.className = 'review-item ' + (isSkipped ? 'skipped-item' : isCorrect ? 'correct-item' : 'wrong-item');
+
+    const tag = isSkipped ? '<span class="review-tag tag-skip">⬜ لم تجب</span>'
+                : isCorrect ? '<span class="review-tag tag-correct">✅ صح</span>'
+                : '<span class="review-tag tag-wrong">❌ غلط</span>';
+
+    const userText = isSkipped ? '' : q.options[userAns]?.text || '';
+    const correctText = q.correctIdx >= 0 ? q.options[q.correctIdx]?.text || '' : '';
+
+    let answersHtml = '';
+    if (!isSkipped) {
+      answersHtml += `<div class="review-your ${isCorrect ? 'ok' : ''}">إجابتك: ${q.options[userAns]?.letter || ''}) ${userText}</div>`;
+    } else {
+      answersHtml += `<div class="review-skip">لم تجب على هذا السؤال</div>`;
+    }
+    if (!isCorrect && q.correctIdx >= 0) {
+      answersHtml += `<div class="review-correct-ans">الإجابة الصحيحة: ${q.options[q.correctIdx]?.letter || ''}) ${correctText}</div>`;
+    }
+
+    div.innerHTML = `${tag}<div class="review-q">${i + 1}. ${q.question}</div><div class="review-answers">${answersHtml}</div>`;
+    list.appendChild(div);
+  });
+
+  document.getElementById('reviewSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function resetExam() {
+  questions = []; answers = {}; currentQ = 0; submitted = false;
+  fileInput.value = '';
+  document.getElementById('uploadScreen').classList.remove('hidden');
+  document.getElementById('examScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+  hideError();
+}
+
+function showLoading(show) {
+  document.getElementById('loadingScreen').style.display = show ? 'block' : 'none';
+  document.getElementById('uploadScreen').style.display = show ? 'none' : 'block';
+}
+
+function showError(msg) { const b = document.getElementById('errorBox'); b.textContent = '⚠️ ' + msg; b.classList.remove('hidden'); }
+function hideError() { document.getElementById('errorBox').classList.add('hidden'); }
+
+function toArabic(n) {
+  return n.toString().replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+}
+</script>
+</body>
+</html>
