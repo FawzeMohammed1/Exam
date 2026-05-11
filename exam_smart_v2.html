@@ -249,6 +249,52 @@
   /* Error */
   .error-box { background: #2d0f0f; border: 1px solid var(--red); border-radius: var(--radius); padding: 16px; color: var(--red); font-size: 14px; margin-top: 12px; }
 
+  /* Review Options */
+  .review-options { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  .review-opt {
+    padding: 9px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    background: #21262d;
+    border: 1.5px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .review-opt.r-correct { background: #0d2318; border-color: var(--green); color: var(--green); font-weight: 700; }
+  .review-opt.r-wrong { background: #2d0f0f; border-color: var(--red); color: var(--red); }
+  .r-letter { font-weight: 700; min-width: 20px; }
+
+  /* Footer */
+  .footer {
+    margin-top: 48px;
+    padding: 28px 24px;
+    text-align: center;
+    border-top: 1px solid var(--border);
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+  }
+  .footer-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 10px 22px;
+    margin-bottom: 14px;
+  }
+  .footer-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #79c0ff);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; font-size: 14px; color: #0d1117;
+  }
+  .footer-name { font-weight: 700; font-size: 14px; color: var(--text); }
+  .footer-sub { font-size: 11px; color: var(--muted); }
+  .footer-dots { display: flex; gap: 6px; justify-content: center; margin-top: 12px; }
+  .footer-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+  .footer-dot:nth-child(2) { background: var(--accent); }
+  .footer-copy { font-size: 12px; color: var(--muted); margin-top: 12px; }
+
   /* Hidden */
   .hidden { display: none !important; }
 
@@ -378,6 +424,22 @@
     </div>
   </div>
 
+</div>
+
+<div class="footer">
+  <div class="footer-badge">
+    <div class="footer-avatar">F</div>
+    <div>
+      <div class="footer-name">Fawze Mohammed</div>
+      <div class="footer-sub">تم الإنشاء بواسطة</div>
+    </div>
+  </div>
+  <div class="footer-dots">
+    <div class="footer-dot"></div>
+    <div class="footer-dot"></div>
+    <div class="footer-dot"></div>
+  </div>
+  <div class="footer-copy">© 2026 · نظام الامتحانات الذكي · جميع الحقوق محفوظة</div>
 </div>
 
 <script>
@@ -659,20 +721,18 @@ function showReview() {
                 : isCorrect ? '<span class="review-tag tag-correct">✅ صح</span>'
                 : '<span class="review-tag tag-wrong">❌ غلط</span>';
 
-    const userText = isSkipped ? '' : q.options[userAns]?.text || '';
-    const correctText = q.correctIdx >= 0 ? q.options[q.correctIdx]?.text || '' : '';
+    let optionsHtml = '<div class="review-options">';
+    q.options.forEach((opt, oi) => {
+      let cls = 'review-opt';
+      let icon = '';
+      if (oi === q.correctIdx) { cls += ' r-correct'; icon = ' ✅'; }
+      else if (oi === userAns && !isCorrect) { cls += ' r-wrong'; icon = ' ❌'; }
+      optionsHtml += `<div class="${cls}"><span class="r-letter">${opt.letter})</span> ${opt.text}${icon}</div>`;
+    });
+    if (isSkipped) optionsHtml += `<div class="review-skip">⚠️ لم تجب على هذا السؤال</div>`;
+    optionsHtml += '</div>';
 
-    let answersHtml = '';
-    if (!isSkipped) {
-      answersHtml += `<div class="review-your ${isCorrect ? 'ok' : ''}">إجابتك: ${q.options[userAns]?.letter || ''}) ${userText}</div>`;
-    } else {
-      answersHtml += `<div class="review-skip">لم تجب على هذا السؤال</div>`;
-    }
-    if (!isCorrect && q.correctIdx >= 0) {
-      answersHtml += `<div class="review-correct-ans">الإجابة الصحيحة: ${q.options[q.correctIdx]?.letter || ''}) ${correctText}</div>`;
-    }
-
-    div.innerHTML = `${tag}<div class="review-q">${i + 1}. ${q.question}</div><div class="review-answers">${answersHtml}</div>`;
+    div.innerHTML = `${tag}<div class="review-q">${i + 1}. ${q.question}</div>${optionsHtml}`;
     list.appendChild(div);
   });
 
